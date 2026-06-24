@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: cinema-seat-booking
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: DAO_MODE
+        value: db
+      - key: INIT_DB
+        value: true
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false

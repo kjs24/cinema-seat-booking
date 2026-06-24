@@ -1,0 +1,121 @@
+영화관 좌석 예매 미니 시스템 실행 결과
+
+1. 실행
+
+명령:
+docker compose down -v
+docker compose up --build -d
+
+결과:
+- Java Servlet 컴파일 성공
+- cinema-mysql 컨테이너 실행
+- cinema-web 컨테이너 실행
+- MySQL healthcheck 통과
+
+2. 접속 주소
+
+http://localhost:8082/login
+
+테스트 계정:
+demo / demo1234
+guest / guest1234
+
+3. DB 초기 데이터 확인
+
+명령:
+docker compose exec -T db mysql -ucinema_user -pcinema_password cinema -e 'SELECT id,title FROM movies; SELECT id,seat_code FROM seats LIMIT 3; SELECT * FROM bookings; SELECT * FROM booking_seats;'
+
+결과:
+id  title
+1   군체
+2   백룸
+3   포레스트 검프
+4   인사이드 아웃
+
+id  seat_code
+1   A-1
+2   A-2
+3   A-3
+
+id  user_id  movie_id  child_count  teen_count  adult_count  total_price  status
+1   1        1         0            0           1            12000        ACTIVE
+
+booking_id  seat_id
+1           3
+
+4. 로그인 후 영화 목록 확인
+
+명령:
+docker compose exec -T web sh -c "curl -s -c /tmp/cj -d 'username=demo&password=demo1234' http://localhost:8080/login >/tmp/login.out && curl -s -b /tmp/cj http://localhost:8080/movies | grep -E '영화관 예매 홈|군체|백룸|포레스트 검프|인사이드 아웃|posters/'"
+
+확인 내용:
+- 로그인 성공 후 /movies 접근 가능
+- 영화 목록 출력
+- 영화별 예매하기 링크 출력
+
+5. 인원 선택 및 좌석 선택 확인
+
+명령:
+docker compose exec -T web sh -c "curl -s -c /tmp/cj -d 'username=demo&password=demo1234' http://localhost:8080/login >/tmp/login.out && curl -s -b /tmp/cj -c /tmp/cj -X POST -d 'movieId=2&childCount=1&teenCount=0&adultCount=1' http://localhost:8080/booking/options -o /tmp/options.out -w 'options:%{http_code} %{redirect_url}\n' && curl -s -b /tmp/cj http://localhost:8080/booking/seats | grep -E '좌석 선택|총 2명|A-1|A-2'"
+
+결과:
+options:302 http://localhost:8080/booking/seats
+<title>좌석 선택</title>
+<h1>좌석 선택</h1>
+<p>백룸 / 총 2명</p>
+<strong>A-1</strong>
+<strong>A-2</strong>
+
+6. 좌석 예매 및 마이페이지 확인
+
+명령:
+docker compose exec -T web sh -c "curl -s -c /tmp/cj -d 'username=demo&password=demo1234' http://localhost:8080/login >/tmp/login.out && curl -s -b /tmp/cj -c /tmp/cj -X POST -d 'movieId=2&childCount=1&teenCount=0&adultCount=1' http://localhost:8080/booking/options >/tmp/options.out && curl -s -b /tmp/cj -X POST -d 'seatId=1&seatId=2' http://localhost:8080/booking/create -o /tmp/create.out -w 'create:%{http_code} %{redirect_url}\n' && curl -s -b /tmp/cj http://localhost:8080/mypage | grep -E '마이페이지|백룸|A-1, A-2|19000'"
+
+결과:
+create:302 http://localhost:8080/mypage
+<title>마이페이지</title>
+<h1>마이페이지</h1>
+<p>좌석: A-1, A-2</p>
+<p>금액: 19000원 / 예매일: ...</p>
+
+7. DB 예매 데이터 확인
+
+명령:
+docker compose exec -T db mysql -ucinema_user -pcinema_password cinema -e "SELECT id,user_id,movie_id,total_price,status FROM bookings ORDER BY id; SELECT * FROM booking_seats ORDER BY booking_id, seat_id;"
+
+결과:
+id  user_id  movie_id  total_price  status
+1   1        1         12000        ACTIVE
+2   1        2         19000        ACTIVE
+
+booking_id  seat_id
+1           3
+2           1
+2           2
+
+8. 마이페이지 예매 취소 확인
+
+명령:
+docker compose exec -T web sh -c "curl -s -c /tmp/cj -d 'username=demo&password=demo1234' http://localhost:8080/login >/tmp/login.out && curl -s -b /tmp/cj -X POST -d 'bookingId=2' http://localhost:8080/booking/cancel -o /tmp/cancel.out -w '%{http_code} %{redirect_url}\n'"
+
+결과:
+302 http://localhost:8080/mypage
+
+DB 확인:
+docker compose exec -T db mysql -ucinema_user -pcinema_password cinema -e "SELECT id,user_id,movie_id,total_price,status FROM bookings ORDER BY id;"
+
+결과:
+id  user_id  movie_id  total_price  status
+1   1        1         12000        ACTIVE
+2   1        2         19000        CANCELED
+
+9. Mock Object 실행
+
+명령:
+docker compose -f docker-compose.mock.yml up --build
+
+주소:
+http://localhost:8082/login
+
+Mock 테스트 계정:
+demo / demo1234

@@ -1,0 +1,38 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: cinema-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: cinema
+      MYSQL_USER: cinema_user
+      MYSQL_PASSWORD: cinema_password
+      TZ: Asia/Seoul
+    ports:
+      - "3309:3306"
+    volumes:
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
+      - cinema_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_password"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: .
+    container_name: cinema-web
+    environment:
+      DAO_MODE: db
+      DB_URL: jdbc:mysql://db:3306/cinema?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Seoul
+      DB_USER: cinema_user
+      DB_PASSWORD: cinema_password
+      TZ: Asia/Seoul
+    ports:
+      - "8082:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  cinema_mysql_data:
