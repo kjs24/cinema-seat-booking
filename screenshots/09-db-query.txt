@@ -1,0 +1,19 @@
+Tables_in_cinema
+booking_seats
+bookings
+movies
+seats
+users
+id	title	rating	show_time
+1	군체	15세 관람가	2026-06-22 14:00
+2	백룸	15세 관람가	2026-06-22 17:00
+3	포레스트 검프	12세 관람가	2026-06-22 20:00
+4	인사이드 아웃	전체 관람가	2026-06-22 22:00
+id	user_id	movie_id	child_count	teen_count	adult_count	total_price	status	created_at
+2	1	1	1	1	1	28000	CANCELED	2026-06-26 18:34:27
+1	1	1	0	0	1	12000	ACTIVE	2026-06-26 18:28:51
+booking_id	seat_id
+2	1
+2	2
+2	4
+1	3
